@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "user": {
+      "title": "User Profile",
+      "description": "Public profile details for a registered blog author/commenter.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL to the user avatar image."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the user profile was created."
+        }
+      },
+      "required": ["displayName", "email", "createdAt"]
+    },
+    "post": {
+      "title": "Blog Post",
+      "description": "A blog post created by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The title of the blog post."
+        },
+        "content": {
+          "type": "string",
+          "description": "The rich content body of the blog post."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The UID of the user who authored the post."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "The display name of the author."
+        },
+        "authorEmail": {
+          "type": "string",
+          "description": "The email of the author."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the post was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the post was last modified."
+        },
+        "likesCount": {
+          "type": "integer",
+          "description": "Number of users who liked this post."
+        }
+      },
+      "required": ["title", "content", "authorId", "authorName", "authorEmail", "createdAt", "updatedAt", "likesCount"]
+    },
+    "comment": {
+      "title": "Post Comment",
+      "description": "A comment left by a user on a specific blog post.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "description": "The ID of the parent blog post."
+        },
+        "content": {
+          "type": "string",
+          "description": "The text content of the comment."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The UID of the commenter."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "The display name of the commenter."
+        },
+        "authorEmail": {
+          "type": "string",
+          "description": "The email of the commenter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the comment was created."
+        }
+      },
+      "required": ["postId", "content", "authorId", "authorName", "authorEmail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/user" },
+      "description": "User profile document identified by user authentication ID."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/post" },
+      "description": "Blog posts collection."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/comment" },
+      "description": "Subcollection of comments belonging to a specific blog post."
+    }
+  }
+}

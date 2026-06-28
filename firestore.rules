@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primative Helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // 1. Users Collection Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['displayName', 'email', 'photoURL', 'createdAt'])
+          && data.keys().size() == 4
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+          && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+          && data.photoURL is string && data.photoURL.size() <= 1000
+          && data.createdAt == request.time;
+      }
+
+      allow get, list: if isSignedIn();
+      allow create: if isVerified() && userId == request.auth.uid && isValidId(userId) && isValidUser(incoming());
+      allow update: if isVerified() && userId == request.auth.uid && isValidId(userId) && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL']);
+      allow delete: if false;
+    }
+
+    // 2. Posts Collection Rules
+    match /posts/{postId} {
+      function isValidPost(data) {
+        return data.keys().hasAll(['title', 'content', 'authorId', 'authorName', 'authorEmail', 'createdAt', 'updatedAt', 'likesCount'])
+          && data.keys().size() == 8
+          && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+          && data.content is string && data.content.size() >= 1 && data.content.size() <= 10000
+          && data.authorId == request.auth.uid
+          && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+          && data.authorEmail is string && data.authorEmail.size() >= 3 && data.authorEmail.size() <= 254
+          && data.likesCount is int && data.likesCount >= 0;
+      }
+
+      allow get, list: if true;
+      allow create: if isVerified() && isValidId(postId) && isValidPost(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().likesCount == 0;
+      
+      allow update: if isVerified() && isValidId(postId) && (
+        // Action: Edit Post Content/Title
+        (existing().authorId == request.auth.uid && isValidPost(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().authorId == existing().authorId
+          && incoming().authorEmail == existing().authorEmail
+          && incoming().updatedAt == request.time
+          && incoming().likesCount == existing().likesCount
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'updatedAt']))
+        ||
+        // Action: Like / Unlike Toggle
+        (isValidPost(incoming())
+          && incoming().title == existing().title
+          && incoming().content == existing().content
+          && incoming().authorId == existing().authorId
+          && incoming().authorName == existing().authorName
+          && incoming().authorEmail == existing().authorEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == existing().updatedAt
+          && (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']))
+      );
+      
+      allow delete: if isVerified() && isValidId(postId) && existing().authorId == request.auth.uid;
+
+      // 3. Comments Subcollection Rules (Master Gate)
+      match /comments/{commentId} {
+        function isValidComment(data, parentId) {
+          return data.keys().hasAll(['postId', 'content', 'authorId', 'authorName', 'authorEmail', 'createdAt'])
+            && data.keys().size() == 6
+            && data.postId == parentId
+            && data.content is string && data.content.size() >= 1 && data.content.size() <= 1000
+            && data.authorId == request.auth.uid
+            && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+            && data.authorEmail is string && data.authorEmail.size() >= 3 && data.authorEmail.size() <= 254
+            && data.createdAt == request.time;
+        }
+
+        allow get, list: if true;
+        allow create: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && isValidComment(incoming(), postId)
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false; // Comments cannot be updated once posted
+        allow delete: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && (existing().authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid);
+      }
+    }
+  }
+}

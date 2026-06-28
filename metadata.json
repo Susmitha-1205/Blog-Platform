@@ -1,0 +1,6 @@
+{
+  "name": "Blog Platform with Comments",
+  "description": "A fully functional blog platform enabling users to create, edit, and delete posts, interact via comment threads, and authenticate using Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
